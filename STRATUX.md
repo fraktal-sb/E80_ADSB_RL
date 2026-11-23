@@ -177,6 +177,30 @@ The E80 is selected when the preceding supported Ping devices (`/dev/ping`, `/de
 
 The existing `pingSerialReader()` processes AVR messages beginning with `*` and forwards them to the local dump1090 TCP interface on port 30001.
 
+### 4.1 Robust Serial Input Parsing
+
+The serial reader checks the first character of each received line to determine the message type. The prefix checks include an explicit length check:
+
+```go
+if len(s) > 0 && s[0] == '*' {
+    // Process AVR ADS-B message
+} else if len(s) > 0 && (s[0] == '+' || s[0] == '-') {
+    // Process UAT message
+}
+```
+
+**Why this change is necessary:**
+
+Serial input is line-based and may contain empty lines, for example because of consecutive line terminators or empty input. In Go, accessing `s[0]` when `s` is empty causes a runtime panic (`index out of range`), which would terminate the Stratux process.
+
+The `len(s) > 0` condition verifies that at least one character exists before the code accesses the first character. Go evaluates `&&` from left to right and uses short-circuit evaluation: if the length check is false, the expression stops and `s[0]` is not evaluated.
+
+The guard is applied to both supported message-prefix checks:
+- `*` identifies an AVR-format 1090ES ADS-B report.
+- `+` and `-` identify the UAT report formats handled by the existing Ping reader.
+
+This defensive check does not change the handling of valid messages. It prevents empty input lines from causing an out-of-range panic and makes serial input processing more robust.
+
 No separate aircraft tracking or position calculation is implemented in the E80 receiver.
 
 ## 5. AVR Message Format
