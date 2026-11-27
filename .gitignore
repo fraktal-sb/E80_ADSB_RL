@@ -27,3 +27,4 @@ cat > .gitignore <<'EOF'
 .DS_Store
 Thumbs.db
 EOF
+docs/CheetSheet.txt
