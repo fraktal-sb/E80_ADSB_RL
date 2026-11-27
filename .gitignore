@@ -28,3 +28,4 @@ cat > .gitignore <<'EOF'
 Thumbs.db
 EOF
 docs/CheetSheet.txt
+/stratux/
