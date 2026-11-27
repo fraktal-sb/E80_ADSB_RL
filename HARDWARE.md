@@ -62,16 +62,20 @@ Only the TX direction is required for ADS-B data transmission.
 
 The USB connection uses a CH340 USB-UART adapter.
 
-The Linux udev rule `80-e80-adsb.rules` identifies the adapter by its USB vendor and product IDs:
+The adapter is identified by its USB vendor and product IDs:
 
 - Vendor ID: `1a86`
 - Product ID: `7523`
 
-It creates the symbolic device:
+For standalone Linux use (for example, when testing the receiver on a Debian PC), the optional udev rule `80-e80-adsb.rules` creates the symbolic device:
 
 ```text
 /dev/ping
 ```
+
+This project-specific `/dev/ping` link is not required by the Stratux integration.
+
+Stratux uses its own udev configuration, maintained in the Stratux repository, to create `/dev/E80` for either the GPIO UART or the CH340 USB-UART connection.
 
 The USB-UART interface can be used independently of the Raspberry Pi GPIO UART.
 
