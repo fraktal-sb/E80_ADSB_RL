@@ -7,7 +7,7 @@
 // ==================================================
 
 #define DEBUG       0
-#define AVR_OUTPUT  1
+#define USBSerial Serial
 
 // ==================================================
 // STM32F103C8T6 CONNECTIONS
@@ -24,8 +24,11 @@
 #define LED_ON  LOW
 #define LED_OFF HIGH
 
-// Raspberry Pi GPIO UART: PA10 = RX, PA9 = TX
+// UART für Stratux über GPIO PA10/PA9
 HardwareSerial GPIOSerial(PA10, PA9);
+
+// USB-Serial für Debug-Ausgaben
+// Serial = USB CDC / USB Serial
 
 // ==================================================
 // ADS-B / 1090 MHz OOK
@@ -73,6 +76,17 @@ bool led2Active = false;
 #define LED2_ON_TIME 100
 
 // ==================================================
+// MODE-S CRC STATISTICS
+// ==================================================
+
+uint32_t df11Good = 0;
+uint32_t df11Bad  = 0;
+uint32_t df17Good = 0;
+uint32_t df17Bad  = 0;
+
+uint32_t crcChecked = 0;
+
+// ==================================================
 // RADIO INTERRUPT CALLBACK
 // ==================================================
 
@@ -106,51 +120,6 @@ uint32_t calculateModeSCRC(const uint8_t* data, uint8_t length)
     return crc & 0xFFFFFF;
 }
 
-// ==================================================
-// AVR OUTPUT
-// ==================================================
-
-void outputAVR(const uint8_t* data)
-{
-#if AVR_OUTPUT
-
-    // Only DF17 (112-bit ADS-B extended squitter)
-    if ((data[0] >> 3) != 17) {
-        return;
-    }
-
-    uint8_t avrFrame[14];
-
-    memcpy(avrFrame, data, 11);
-
-    // Calculate Mode-S CRC-24
-    uint32_t crc = calculateModeSCRC(data, 11);
-
-    avrFrame[11] = (crc >> 16) & 0xFF;
-    avrFrame[12] = (crc >> 8) & 0xFF;
-    avrFrame[13] = crc & 0xFF;
-
-    // AVR output to both interfaces
-    for (uint8_t port = 0; port < 2; port++) {
-
-        Stream* outputs[] = { &Serial, &GPIOSerial };
-
-        for (Stream* out : outputs) {
-            out->print('*');
-
-            for (uint8_t i = 0; i < 14; i++) {
-                if (avrFrame[i] < 0x10) {
-                    out->print('0');
-                }
-
-                out->print(avrFrame[i], HEX);
-            }
-
-            out->println(';');
-        }
-    }
-#endif
-}
 
 // ==================================================
 // DEBUG: DECODED ADS-B FRAME
@@ -162,25 +131,25 @@ void printDecodedFrame()
 
     int16_t state;
 
-    Serial.println();
-    Serial.println("# ---------- ADS-B ----------");
+    USBSerial.println();
+    USBSerial.println("# ---------- ADS-B ----------");
 
-    Serial.print("# DF: ");
-    Serial.println(frame.downlinkFormat);
+    USBSerial.print("# DF: ");
+    USBSerial.println(frame.downlinkFormat);
 
-    Serial.print("# CA: ");
-    Serial.println(frame.capability);
+    USBSerial.print("# CA: ");
+    USBSerial.println(frame.capability);
 
-    Serial.print("# Message type: ");
-    Serial.println((int)frame.messageType);
+    USBSerial.print("# Message type: ");
+    USBSerial.println((int)frame.messageType);
 
     // ICAO address
     state = adsb.parseHexId(&frame, hexId);
 
     if (state == RADIOLIB_ERR_NONE) {
 
-        Serial.print("# ICAO: ");
-        Serial.println(hexId);
+        USBSerial.print("# ICAO: ");
+        USBSerial.println(hexId);
     }
 
     // Message-specific decoding
@@ -196,11 +165,11 @@ void printDecodedFrame()
 
             if (state == RADIOLIB_ERR_NONE) {
 
-                Serial.print("# Callsign: ");
-                Serial.println(callsign);
+                USBSerial.print("# Callsign: ");
+                USBSerial.println(callsign);
 
-                Serial.print("# Category: ");
-                Serial.println((int)category);
+                USBSerial.print("# Category: ");
+                USBSerial.println((int)category);
             }
 
             break;
@@ -218,25 +187,25 @@ void printDecodedFrame()
 
             if (state == RADIOLIB_ERR_NONE) {
 
-                Serial.print("# Altitude: ");
-                Serial.print(altitude);
+                USBSerial.print("# Altitude: ");
+                USBSerial.print(altitude);
 
                 if (altitudeGnss) {
-                    Serial.println(" m (GNSS)");
+                    USBSerial.println(" m (GNSS)");
                 } else {
-                    Serial.println(" ft (barometric)");
+                    USBSerial.println(" ft (barometric)");
                 }
 
-                Serial.print("# Latitude: ");
-                Serial.println(latitude, 6);
+                USBSerial.print("# Latitude: ");
+                USBSerial.println(latitude, 6);
 
-                Serial.print("# Longitude: ");
-                Serial.println(longitude, 6);
+                USBSerial.print("# Longitude: ");
+                USBSerial.println(longitude, 6);
 
             } else {
 
-                Serial.print("# Position decode error: ");
-                Serial.println(state);
+                USBSerial.print("# Position decode error: ");
+                USBSerial.println(state);
             }
 
             break;
@@ -245,7 +214,7 @@ void printDecodedFrame()
             break;
     }
 
-    Serial.println("# ---------------------------");
+    USBSerial.println("# ---------------------------");
 
 #endif
 }
@@ -259,14 +228,14 @@ bool startADSBRx()
     int16_t state = radio.startReceive();
 
 #if DEBUG
-    Serial.print("# RX start status: ");
-    Serial.println(state);
+    USBSerial.print("# RX start status: ");
+    USBSerial.println(state);
 #endif
 
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.println("# RX START FAILED");
+        USBSerial.println("# RX START FAILED");
 #endif
 
         return false;
@@ -295,41 +264,41 @@ bool initRadio()
     config.receiverBandwidth = RX_BANDWIDTH;
 
 #if DEBUG
-    Serial.println("# Initializing OOK...");
+    USBSerial.println("# Initializing OOK...");
 #endif
 
     int16_t state = radio.beginOOK(config);
 
 #if DEBUG
-    Serial.print("# OOK init status: ");
-    Serial.println(state);
+    USBSerial.print("# OOK init status: ");
+    USBSerial.println(state);
 #endif
 
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.println("# OOK INIT FAILED");
+        USBSerial.println("# OOK INIT FAILED");
 #endif
 
         return false;
     }
 
 #if DEBUG
-    Serial.println("# OOK INIT OK");
+    USBSerial.println("# OOK INIT OK");
 #endif
 
     // Initialize ADS-B decoder
     state = adsb.begin();
 
 #if DEBUG
-    Serial.print("# ADS-B init status: ");
-    Serial.println(state);
+    USBSerial.print("# ADS-B init status: ");
+    USBSerial.println(state);
 #endif
 
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.println("# ADS-B INIT FAILED");
+        USBSerial.println("# ADS-B INIT FAILED");
 #endif
 
         return false;
@@ -341,21 +310,21 @@ bool initRadio()
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.print("# Boosted gain error: ");
-        Serial.println(state);
+        USBSerial.print("# Boosted gain error: ");
+        USBSerial.println(state);
 #endif
 
         return false;
     }
 
     // Configure CRC
-    state = radio.setCRC(3, 0, 0x1FFF409UL, false);
+    state = radio.setCRC(0, 0, 0x1FFF409UL, false);
 
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.print("# CRC configuration error: ");
-        Serial.println(state);
+        USBSerial.print("# CRC configuration error: ");
+        USBSerial.println(state);
 #endif
 
         return false;
@@ -367,21 +336,21 @@ bool initRadio()
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.print("# OOK detector error: ");
-        Serial.println(state);
+        USBSerial.print("# OOK detector error: ");
+        USBSerial.println(state);
 #endif
 
         return false;
     }
 
     // Fixed packet length: 11 bytes
-    state = radio.fixedPacketLengthMode(11);
+    state = radio.fixedPacketLengthMode(14);
 
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.print("# Packet length error: ");
-        Serial.println(state);
+        USBSerial.print("# Packet length error: ");
+        USBSerial.println(state);
 #endif
 
         return false;
@@ -393,8 +362,8 @@ bool initRadio()
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.print("# Gain error: ");
-        Serial.println(state);
+        USBSerial.print("# Gain error: ");
+        USBSerial.println(state);
 #endif
 
         return false;
@@ -404,8 +373,8 @@ bool initRadio()
     float threshold = radio.getRSSI(false) + 10;
 
 #if DEBUG
-    Serial.print("# OOK threshold: ");
-    Serial.println(threshold, 1);
+    USBSerial.print("# OOK threshold: ");
+    USBSerial.println(threshold, 1);
 #endif
 
     state = radio.setOokDetectionThreshold(threshold);
@@ -413,8 +382,8 @@ bool initRadio()
     if (state != RADIOLIB_ERR_NONE) {
 
 #if DEBUG
-        Serial.print("# Threshold error: ");
-        Serial.println(state);
+        USBSerial.print("# Threshold error: ");
+        USBSerial.println(state);
 #endif
 
         return false;
@@ -424,7 +393,7 @@ bool initRadio()
     radio.setPacketReceivedAction(setFlag);
 
 #if DEBUG
-    Serial.println("# Radio configuration OK");
+    USBSerial.println("# Radio configuration OK");
 #endif
 
     return true;
@@ -443,23 +412,22 @@ void setup()
     digitalWrite(LED1_PIN, LED_OFF);
     digitalWrite(LED2_PIN, LED_OFF);
 
-    Serial.begin(115200);       // USB
-    GPIOSerial.begin(38400);    // Raspberry GPIO UART
-
+    USBSerial.begin(115200);    // USB-UART
+    GPIOSerial.begin(38400);    // GPIO-UART: AVR-Daten an Stratux
     delay(1000);
 
 #if DEBUG
-    Serial.println();
-    Serial.println("# E80_ADSB_RL");
-    Serial.println("# LR2021 RadioLib 7.8.1");
-    Serial.println("# ADS-B 1090 MHz OOK receiver");
+    USBSerial.println();
+    USBSerial.println("# E80_ADSB_RL");
+    USBSerial.println("# LR2021 RadioLib 7.8.1");
+    USBSerial.println("# ADS-B 1090 MHz OOK receiver");
 #endif
 
     // Initialize radio
     if (!initRadio()) {
 
 #if DEBUG
-        Serial.println("# INITIALIZATION FAILED");
+        USBSerial.println("# INITIALIZATION FAILED");
 #endif
 
         return;
@@ -473,13 +441,14 @@ void setup()
     radioReady = true;
 
 #if DEBUG
-    Serial.println("# ADS-B RX ACTIVE");
+    USBSerial.println("# ADS-B RX ACTIVE");
 #endif
 }
 
 // ==================================================
 // MAIN LOOP
 // ==================================================
+
 
 void loop()
 {
@@ -495,39 +464,137 @@ void loop()
 
     receivedFlag = false;
 
-    uint8_t buffer[11];
+    uint8_t buffer[14] = {0};
 
-    int16_t state = radio.readData(buffer, sizeof(buffer));
+    size_t packetLength = radio.getPacketLength();
 
-    if (state != RADIOLIB_ERR_NONE) {
+    if (packetLength == 0 || packetLength > sizeof(buffer)) {
+#if DEBUG
+        USBSerial.print("# Invalid packet length: ");
+        USBSerial.println(packetLength);
+#endif
+        startADSBRx();
+        return;
+    }
+
+    int16_t state = radio.readData(buffer, packetLength);
+
+    if (state != RADIOLIB_ERR_NONE &&
+        state != RADIOLIB_ERR_CRC_MISMATCH) {
+#if DEBUG
+        USBSerial.print("# Read error: ");
+        USBSerial.println(state);
+#endif
+        startADSBRx();
+        return;
+    }
+
+    // Mode-S Downlink Format bestimmen
+    uint8_t df = buffer[0] >> 3;
+
+    // DF0-15: 56 Bit / 7 Bytes
+    // DF16-31: 112 Bit / 14 Bytes
+    size_t outputLength = (df < 16) ? 7 : 14;
+
+    // Prüfen, ob der empfangene Frame lang genug ist
+    if (packetLength < outputLength) {
+#if DEBUG
+        USBSerial.print("# Frame too short for DF");
+        USBSerial.println(df);
+#endif
+        startADSBRx();
+        return;
+    }
+
+    // ==================================================
+    // MODE-S CRC CHECK (nur Statistik, keine Filterung)
+    // ==================================================
+
+    if (df == 17) {
+
+        uint32_t syndrome = calculateModeSCRC(buffer, 14);
+
+        if (syndrome == 0) {
+            df17Good++;
+        } else {
+            df17Bad++;
 
 #if DEBUG
-        if (state != RADIOLIB_ERR_CRC_MISMATCH) {
-            Serial.print("# Read error: ");
-            Serial.println(state);
+            USBSerial.print("# DF17 CRC ERROR: ");
+            USBSerial.println(syndrome, HEX);
+#endif
         }
-#endif
-        return;
+
+        crcChecked++;
     }
+    else if (df == 11) {
 
-    state = adsb.decode(buffer, &frame);
+        uint32_t expectedCRC = calculateModeSCRC(buffer, 4);
 
-    if (state != RADIOLIB_ERR_NONE) {
+        uint32_t receivedParity =
+            ((uint32_t)buffer[4] << 16) |
+            ((uint32_t)buffer[5] << 8) |
+            buffer[6];
+
+        uint32_t difference = receivedParity ^ expectedCRC;
+
+        if (difference <= 0x7F) {
+            df11Good++;
+        } else {
+            df11Bad++;
 
 #if DEBUG
-        Serial.print("# Decode error: ");
-        Serial.println(state);
+            USBSerial.print("# DF11 CRC ERROR: ");
+            USBSerial.println(difference, HEX);
 #endif
-        return;
+        }
+
+        crcChecked++;
     }
 
-    // AVR output
-    outputAVR(buffer);
+    // Statistik nach jeweils 100 geprüften Frames
+    if (crcChecked >= 100) {
 
-    // Human-readable debug output
-    printDecodedFrame();
+#if DEBUG
+        USBSerial.println();
+        USBSerial.println("# ===== MODE-S CRC STATISTICS =====");
+
+        USBSerial.print("# DF11 OK: ");
+        USBSerial.print(df11Good);
+        USBSerial.print("  ERROR: ");
+        USBSerial.println(df11Bad);
+
+        USBSerial.print("# DF17 OK: ");
+        USBSerial.print(df17Good);
+        USBSerial.print("  ERROR: ");
+        USBSerial.println(df17Bad);
+
+        USBSerial.println("# =================================");
+        USBSerial.println();
+#endif
+
+        crcChecked = 0;
+    }
+
+    // ==================================================
+    // AVR ROHDATEN AUSGEBEN - UNVERÄNDERT
+    // ==================================================
+
+    GPIOSerial.print("*");
+
+    for (size_t i = 0; i < outputLength; i++) {
+        if (buffer[i] < 0x10) {
+            GPIOSerial.print("0");
+        }
+
+        GPIOSerial.print(buffer[i], HEX);
+    }
+
+    GPIOSerial.println(";");
 
     digitalWrite(LED2_PIN, LED_ON);
     led2Active = true;
     led2OffTime = millis() + 100;
+
+    startADSBRx();
 }

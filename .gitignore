@@ -3,6 +3,7 @@ cd ~/E80_ADSB_RL
 cat > .gitignore <<'EOF'
 # Local Arduino libraries
 /libraries/
+/testing
 
 # Local Stratux executable
 /stratuxrun
