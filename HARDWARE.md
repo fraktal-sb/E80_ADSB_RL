@@ -39,7 +39,7 @@ RadioLib handles the radio communication and configuration.
 
 ## 3. Serial Interfaces
 
-The E80 evaluation board provides two separate serial interfaces relevant to the project.
+The receiver provides two separate serial output interfaces. Both can transmit the AVR traffic stream simultaneously.
 
 ### 3.1 Raspberry Pi GPIO UART
 
@@ -50,13 +50,13 @@ The primary UART connection to the Raspberry Pi 3B uses the MCU_TXD signal.
 | J2-7 MCU_TXD | GPIO15 / RXD (physical pin 10) | ADS-B data |
 | GND | GND (physical pin 6) | Common ground |
 
-The firmware uses:
+The firmware uses the GPIO UART for the AVR traffic stream:
 
 ```cpp
-GPIOSerial.begin(38400);  // Raspberry GPIO UART
+GPIOSerial.begin(38400);
 ```
 
-Only the TX direction is required for ADS-B data transmission.
+Only the TX direction is required for ADS-B data transmission. Configure the receiving host for **38400 baud, 8 data bits, no parity, 1 stop bit (8N1)**.
 
 ### 3.2 USB-UART Interface
 
@@ -77,7 +77,9 @@ This project-specific `/dev/ping` link is not required by the Stratux integratio
 
 Stratux uses its own udev configuration, maintained in the Stratux repository, to create `/dev/E80` for either the GPIO UART or the CH340 USB-UART connection.
 
-The USB-UART interface can be used independently of the Raspberry Pi GPIO UART.
+The USB serial interface also outputs AVR-formatted traffic data. It can be used at the same time as the GPIO UART; both outputs have been tested simultaneously.
+
+Configure the host-side USB serial port for **38400 baud, 8N1**. USB debug text is reserved for development and testing and must not be mixed into the normal AVR traffic stream.
 
 
 ## 4. Status LEDs
