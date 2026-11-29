@@ -9,11 +9,10 @@ The firmware uses [RadioLib](https://github.com/jgromes/RadioLib) to receive ADS
 - ADS-B reception at 1090 MHz using OOK modulation
 - LR2021 transceiver controlled through RadioLib
 - STM32F103C8T6 microcontroller
-- DF17 message output in AVR format
-- Serial output for connection to Stratux
-- GPIO UART connection to Raspberry Pi
-- USB-UART connection via CH340 adapter
-- Both serial connection methods successfully tested with Stratux
+- Raw Mode-S message output in AVR format (56-bit and 112-bit frames)
+- Simultaneous AVR data output through GPIO UART and USB serial
+- Both serial interfaces operate at 38400 baud, 8N1
+- Both output paths tested with Stratux
 - No aircraft database or traffic management in the receiver itself
 
 ## Hardware
@@ -47,8 +46,8 @@ The following table describes the connections between the STM32F103C8T6 and the 
 
 | Function | STM32F103C8T6 pin |
 |---|---|
-| DebugSerial TX | PA9 |
-| DebugSerial RX | PA10 |
+| GPIO UART TX | PA9 |
+| GPIO UART RX | PA10 |
 | LED1 | PB13 |
 | LED2 | PB12 |
 
@@ -75,7 +74,7 @@ RadioLib is an external dependency and is not included in this repository.
 | RX bandwidth | 3076.0 kHz |
 | Modulation | OOK |
 | Output format | AVR |
-| Message filter | DF17 |
+| Message handling | Raw received Mode-S frames |
 
 ## AVR Output Format
 
@@ -90,10 +89,10 @@ The receiver outputs ADS-B messages in the common AVR text format:
 Each message consists of:
 
 - `*` – start marker
-- 28 hexadecimal characters – 112-bit Mode-S message (14 bytes)
+- 14 hexadecimal characters for a 56-bit frame, or 28 hexadecimal characters for a 112-bit frame
 - `;` – end marker
 
-The firmware currently outputs DF17 messages. The Mode-S frame includes its CRC field.
+The receiver outputs the received Mode-S frames in AVR format; output is not restricted to DF17. The received frame data, including its CRC/parity field, is passed through unchanged.
 
 ## Stratux Integration
 
@@ -141,21 +140,17 @@ The Stratux branch contains the corresponding changes required to receive E80 da
 
 ### Serial interfaces
 
-Two alternative serial connection methods are supported and have both been successfully tested with Stratux.
+GPIO UART and USB serial are two independent AVR output interfaces and can operate simultaneously. Both have been tested with Stratux.
 
-Both use the same serial configuration:
+Both interfaces must use:
 
-- Baud rate: 38400
-- Data format: 8N1
-- Data direction: E80 receiver → Raspberry Pi
+- Baud rate: **38400**
+- Data format: **8N1**
+- Data direction: E80 receiver → host
 
-The Stratux integration uses the common device link:
+The Stratux integration uses `/dev/E80` for the serial interface selected on the Raspberry Pi. The `/dev/E80` symlink can point to only one Linux serial device at a time; use the relevant device path or a separate udev link if both ports are connected to the same host.
 
-```text
-/dev/E80
-```
-
-**Important:** Only one of the two connection methods should be connected at a time. Both udev rules create the same `/dev/E80` link.
+**Important:** USB debug text is a development/test-only mode. During normal operation, USB must carry the clean AVR traffic stream.
 
 #### 1. Raspberry Pi GPIO UART
 
@@ -224,11 +219,11 @@ This connection has also been successfully tested with Stratux.
 
 #### Important notes about the serial connections
 
-- Use either GPIO UART or USB-UART, not both simultaneously.
-- Both connection methods use the same `/dev/E80` device link.
+- GPIO UART and USB serial can output AVR traffic simultaneously.
+- Both interfaces must use 38400 baud, 8N1.
 - The udev rules are maintained in the Stratux repository, in `10-stratux.rules`.
-- The Raspberry Pi must not assign another service to the selected serial interface.
-- When Stratux is running, it owns the serial device. Stop Stratux before testing the port manually with a serial terminal.
+- Each Linux serial device should be read by only one process at a time. Stop Stratux before testing its device manually with a serial terminal.
+- Keep USB debug text disabled during normal AVR traffic operation.
 
 For further details about the Raspberry Pi installation, see [STRATUX.md](STRATUX.md).
 
@@ -256,7 +251,7 @@ The receiver configuration and hardware pin assignments are defined in the firmw
 | Stratux traffic display via GPIO UART | Successfully tested |
 | Raspberry Pi USB-UART connection (CH340) | Successfully tested |
 | Stratux traffic display via USB-UART | Successfully tested |
-| Simultaneous GPIO UART and USB-UART operation | Not tested; use only one connection at a time |
+| Simultaneous GPIO UART and USB serial AVR output | Successfully tested |
 
 ## Repository Structure
 
