@@ -4,7 +4,7 @@
 
 E80_ADSB_RL provides external ADS-B traffic data to a Stratux system.
 
-The receiver decodes 1090 MHz ADS-B signals and forwards valid Mode-S DF17 messages using the AVR text protocol.
+The receiver captures Mode-S frames at 1090 MHz and outputs them in AVR text format. The output is not restricted to DF17; both 56-bit and 112-bit Mode-S frames are represented.
 
 Stratux is responsible for aircraft tracking, traffic management and position calculations.
 
@@ -16,7 +16,7 @@ https://github.com/fraktal-sb/stratux/tree/E80-ADSB-RL
 
 ## 2. System Architecture
 
-Two alternative serial interfaces can connect the E80 receiver to the Raspberry Pi:
+Two serial interfaces can deliver the E80 AVR traffic stream to a host. GPIO UART and USB serial can operate simultaneously:
 
 - GPIO UART (`/dev/ttyAMA0`)
 - USB-UART via the onboard CH340 adapter (`/dev/ttyUSB0`)
@@ -37,14 +37,16 @@ Both interfaces are mapped to the common device name `/dev/E80`.
            decoder
                |
                v
-         DF17 filtering
+       Mode-S frames
                |
                v
           AVR output
-               |
-        GPIO UART or
-          USB-UART
-         38400 baud
+          /       \
+         v         v
+    GPIO UART   USB serial
+      38400       38400
+         \         /
+          v       v
                |
                v
        Raspberry Pi 3B
@@ -65,7 +67,7 @@ Both interfaces are mapped to the common device name `/dev/E80`.
 
 ## 3. Serial Interfaces
 
-The E80_ADSB_RL project supports two alternative serial connection methods. Both have been successfully tested with Stratux.
+The E80_ADSB_RL project provides GPIO UART and USB serial AVR outputs. Both interfaces can operate simultaneously and have been tested. Each interface must be configured for 38400 baud, 8N1.
 
 Both use the same serial configuration:
 
@@ -78,7 +80,7 @@ Both use the same serial configuration:
 | Protocol | AVR |
 | Data direction | E80 receiver → Raspberry Pi |
 
-**Important:** Use only one connection method at a time. Both udev rules create the same `/dev/E80` device link.
+**Important:** Both physical interfaces can transmit simultaneously. The single `/dev/E80` symlink on a given Raspberry Pi still identifies only one Linux serial device; use the corresponding device path or a separate udev link if both interfaces are connected to the same host.
 
 ### 3.1 Raspberry Pi GPIO UART
 
@@ -205,7 +207,7 @@ No separate aircraft tracking or position calculation is implemented in the E80 
 
 ## 5. AVR Message Format
 
-The receiver outputs valid Mode-S DF17 messages.
+The receiver outputs received Mode-S frames in AVR format. The stream can contain both 56-bit and 112-bit frames; it is not limited to DF17.
 
 Example:
 
@@ -219,12 +221,11 @@ Frame structure:
 | Element | Description |
 |---|---|
 | `*` | Start delimiter |
+| 14 hexadecimal characters | 56-bit Mode-S message |
 | 28 hexadecimal characters | 112-bit Mode-S message |
 | `;` | End delimiter |
 
-Each message represents one complete 112-bit Mode-S frame.
-
-The receiver filters for DF17 messages and calculates the required Mode-S parity before output.
+Each AVR line contains one complete received Mode-S frame. The receiver passes the received frame data, including its CRC/parity field, through unchanged; it does not restrict output to DF17.
 
 Stratux receives these messages and handles the subsequent aircraft tracking and traffic processing.
 
@@ -234,7 +235,7 @@ Stratux receives these messages and handles the subsequent aircraft tracking and
 
 - Raspberry Pi 3B running Stratux.
 - E80 receiver connected using either GPIO UART or USB-UART.
-- E80 firmware configured for 38400 baud.
+- E80 GPIO UART and USB serial outputs configured for 38400 baud, 8N1.
 - Stratux Ping ADS-B input enabled.
 - The E80 udev rules installed.
 - Stratux integration branch `E80-ADSB-RL`.
@@ -324,7 +325,7 @@ Stratux forwards the received 1090ES messages to dump1090 through its local TCP 
 
 ## 7. USB Serial Interface
 
-The USB-UART connection is not limited to development and debugging. It is also a tested alternative for connecting the E80 receiver directly to Stratux.
+The USB serial connection is not limited to development and debugging. It is a normal AVR traffic-data output and can transmit simultaneously with the GPIO UART. Both interfaces must be configured for 38400 baud, 8N1.
 
 The CH340 adapter is identified by its USB vendor and product IDs (`1a86:7523`).
 
@@ -339,7 +340,7 @@ The USB-UART interface can also be used independently for:
 - Testing the receiver independently of Stratux.
 - Debugging the firmware.
 
-Only one serial connection method should be used at a time.
+GPIO UART and USB serial can both be active at the same time. Debug text on USB is a development/test-only mode and must not be enabled when the USB interface is being used as a clean AVR traffic-data stream.
 
 ## 8. Troubleshooting
 
@@ -475,8 +476,9 @@ The following tasks remain the responsibility of Stratux:
 - Raspberry Pi 3B running Stratux.
 - GPIO UART connection.
 - USB-UART connection via CH340.
-- 38400 baud serial communication.
-- AVR-compatible DF17 messages.
+- 38400 baud, 8N1 on both GPIO UART and USB serial.
+- AVR-format 56-bit and 112-bit Mode-S frames.
+- Simultaneous GPIO UART and USB serial AVR output.
 - Stratux E80 integration branch: `E80-ADSB-RL`.
 
 Both GPIO UART and USB-UART connections have been successfully tested with Stratux.
