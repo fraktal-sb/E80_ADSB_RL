@@ -32,6 +32,8 @@ The E80 module uses an internal 32 MHz TCXO. The TCXO is supplied through DIO3 a
 
 The following table describes the connections between the STM32F103C8T6 and the LR2021 radio module.
 
+The LR2021 interrupt output DIO8 is connected to STM32 pin PA0 on the receiver board. This corresponds to the firmware configuration (`RADIO_IRQ PA0` and `radio.irqDioNum = 8`).
+
 | Signal | STM32F103C8T6 pin |
 |---|---|
 | SPI MOSI | PA7 |
@@ -40,7 +42,7 @@ The following table describes the connections between the STM32F103C8T6 and the 
 | RADIO_NSS | PA4 |
 | RADIO_BUSY | PA3 |
 | RADIO_NRST | PB0 |
-| RADIO_IRQ | PA0 |
+| LR2021 DIO8 / RADIO_IRQ | PA0 |
 
 ### Serial and LED connections
 
