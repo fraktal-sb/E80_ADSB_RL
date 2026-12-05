@@ -21,6 +21,8 @@ The LR2021 communicates with the STM32 through SPI and additional control signal
 
 The following pin assignments are used by the firmware.
 
+The LR2021 interrupt output DIO8 is physically connected to STM32 pin PA0 on the receiver board. This matches the firmware configuration (`RADIO_IRQ PA0` and `radio.irqDioNum = 8`).
+
 | Function | STM32F103 pin | Description |
 |---|---|---|
 | SPI MOSI | PA7 | SPI data to LR2021 |
@@ -29,7 +31,7 @@ The following pin assignments are used by the firmware.
 | RADIO_NSS | PA4 | SPI chip select |
 | RADIO_BUSY | PA3 | Radio busy indication |
 | RADIO_NRST | PB0 | Radio reset |
-| RADIO_IRQ | PA0 | Radio interrupt |
+| RADIO_IRQ / LR2021 DIO8 | PA0 | LR2021 interrupt output |
 
 ### SPI interface
 
