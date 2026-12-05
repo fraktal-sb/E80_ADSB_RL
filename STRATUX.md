@@ -242,6 +242,8 @@ Stratux receives these messages and handles the subsequent aircraft tracking and
 
 ### 6.2 Installing the udev Rules
 
+**Persistent changes on Stratux systems using OverlayFS:** Follow the separate guide [STRATUX_UDEV_OVERLAY.md](STRATUX_UDEV_OVERLAY.md) for updating udev rules with only two reboots. It explains how to disable the overlay, make and verify the changes, and re-enable the overlay without an unnecessary intermediate reboot.
+
 The repository contains the extended Stratux udev rules file:
 
 `10-stratux.rules`
