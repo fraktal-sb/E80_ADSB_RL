@@ -67,6 +67,13 @@ See [HARDWARE.md](HARDWARE.md) for the hardware connections and interface detail
 
 RadioLib is an external dependency and is not included in this repository.
 
+RadioLib is a separate third-party library licensed under the MIT License.
+Copyright (c) 2018 Jan Gromes.
+
+When installing or distributing RadioLib, its original copyright and license
+notice must be retained. See the [RadioLib repository](https://github.com/jgromes/RadioLib)
+and its [MIT license](https://github.com/jgromes/RadioLib/blob/7.8.1/license.txt).
+
 ### Main receiver parameters
 
 | Parameter | Value |
@@ -275,7 +282,12 @@ It is not certified aviation equipment and must not be used as a primary or safe
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+The original source code and documentation of this project are licensed
+under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+Third-party components, such as RadioLib, retain their respective licenses.
+The MIT license in this repository applies only to this project's own
+original files and does not replace third-party license notices.
 
 ## Acknowledgements
 
