@@ -111,6 +111,25 @@ Stratux processes the received messages and performs aircraft tracking, position
 
 The E80 receiver does not maintain an aircraft database and does not calculate aircraft positions.
 
+### RSSI forwarding
+
+The firmware can append the received signal strength to each AVR message as an additional metadata field:
+
+```text
+*8D3C66B49908C72E785C1AFCC42D;ss=-85;
+```
+
+Here, `ss` is the E80 reception level in dBm. It is metadata added after the Mode-S frame; the hexadecimal frame itself, including its parity/CRC bits, remains unchanged.
+
+The RSSI value is carried through the complete receive chain:
+
+1. **E80 firmware:** measures the received signal strength and appends it as `ss=<dBm>` to the AVR output.
+2. **Stratux:** reads the serial stream from `/dev/E80` at 38400 baud and forwards the complete message, including the RSSI field, to dump1090.
+3. **dump1090:** parses the `ss=` field and makes the signal level available to Stratux.
+4. **Stratux traffic display:** uses the forwarded signal level for the RSSI indication.
+
+The corresponding implementation changes are linked above: [Stratux PR #479](https://github.com/fraktal-sb/stratux/pull/479) and [dump1090 PR #340](https://github.com/fraktal-sb/dump1090/pull/340).
+
 ### Data path
 
 ```text
@@ -142,10 +161,17 @@ Traffic display
 
 | Repository | Purpose |
 |---|---|
+| Repository | Purpose |
+|---|---|
 | [E80_ADSB_RL](https://github.com/fraktal-sb/E80_ADSB_RL) | E80 receiver firmware and hardware documentation |
-| [Stratux – E80-ADSB-RL branch](https://github.com/fraktal-sb/stratux/tree/E80-ADSB-RL) | Stratux modifications for receiving and processing E80 AVR messages |
+| [Stratux – E80-ADSB-RL branch](https://github.com/fraktal-sb/stratux/tree/E80-ADSB-RL) | Stratux modifications for receiving E80 AVR messages and forwarding RSSI |
+| [dump1090 – e80-rssi branch](https://github.com/fraktal-sb/dump1090/tree/e80-rssi) | dump1090 changes for parsing and forwarding the E80 RSSI extension |
 
-The Stratux branch contains the corresponding changes required to receive E80 data through either the Raspberry Pi GPIO UART or a USB-UART adapter.
+The implementation is documented in the corresponding pull requests:
+- [Stratux PR #479 – E80 ADS-B receiver integration](https://github.com/fraktal-sb/stratux/pull/479)
+- [dump1090 PR #340 – E80 RSSI support](https://github.com/fraktal-sb/dump1090/pull/340)
+
+The Stratux branch contains the changes required to receive E80 data through either the Raspberry Pi GPIO UART or a USB-UART adapter. The dump1090 branch adds support for the RSSI metadata supplied by the E80 receiver.
 
 ### Serial interfaces
 
