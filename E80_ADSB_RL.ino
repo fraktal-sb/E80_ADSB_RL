@@ -477,6 +477,7 @@ void loop()
         return;
     }
 
+    float packetRSSI = radio.getRSSI();
     int16_t state = radio.readData(buffer, packetLength);
 
     if (state != RADIOLIB_ERR_NONE &&
@@ -590,6 +591,8 @@ void loop()
         GPIOSerial.print(buffer[i], HEX);
     }
 
+    GPIOSerial.print(";ss=");
+    GPIOSerial.print(packetRSSI, 1);
     GPIOSerial.println(";");
 
     digitalWrite(LED2_PIN, LED_ON);
